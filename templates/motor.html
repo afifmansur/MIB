@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Motor {{ motor }} – MIB</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <div class="container">
+
+    <h1>Motor {{ motor }}</h1>
+    <h3>Live Sensors</h3>
+
+    <!-- LIVE VALUES -->
+    <p>Temperature: <span id="temp">--</span> °C</p>
+    <p>Vibration: <span id="vib">--</span></p>
+    <p>Voltage: <span id="volt">--</span> V</p>
+    <p>Sound: <span id="sound">--</span></p>
+
+    <h3>STATE: <span id="state">--</span></h3>
+
+    <!-- GRAPH -->
+    <canvas id="graph"></canvas>
+
+    <!-- AI CHAT -->
+    <div class="chat-box">
+  <input id="question" placeholder="Ask AI about this motor..." />
+  <button onclick="askAI()">Ask</button>
+
+  <div id="aiReply" class="chat-reply"></div>
+</div>
+
+  </div>
+
+<script>
+const motor = "{{ motor }}";
+
+// ===== CHART SETUP =====
+const ctx = document.getElementById("graph").getContext("2d");
+
+const chart = new Chart(ctx, {
+  type: "line",
+  data: {
+    labels: [],
+    datasets: [
+      { label: "Temp", borderColor: "red", data: [] },
+      { label: "Vibration", borderColor: "orange", data: [] },
+      { label: "Voltage", borderColor: "green", data: [] },
+      { label: "Sound", borderColor: "cyan", data: [] }
+    ]
+  },
+  options: {
+    responsive: true,
+    animation: false
+  }
+});
+
+// ===== FETCH CURRENT DATA =====
+async function updateValues() {
+  const res = await fetch(`/data/${motor}`);
+  const d = await res.json();
+  if (!d.state) return;
+
+  document.getElementById("temp").innerText = d.temp.toFixed(1);
+  document.getElementById("vib").innerText = d.vib.toFixed(3);
+  document.getElementById("volt").innerText = d.volt.toFixed(1);
+  document.getElementById("sound").innerText = d.sound.toFixed(2);
+  document.getElementById("state").innerText = d.state;
+}
+
+// ===== FETCH HISTORY FOR GRAPH =====
+async function updateGraph() {
+  const res = await fetch(`/history/${motor}`);
+  const data = await res.json();
+
+  chart.data.labels = data.map(x => x.ts);
+  chart.data.datasets[0].data = data.map(x => x.temp);
+  chart.data.datasets[1].data = data.map(x => x.vib);
+  chart.data.datasets[2].data = data.map(x => x.volt);
+  chart.data.datasets[3].data = data.map(x => x.sound);
+
+  chart.update();
+}
+
+// ===== AI CHAT =====
+async function askAI() {
+  const q = document.getElementById("question").value;
+  const res = await fetch(`/ai/${motor}?q=` + encodeURIComponent(q));
+  document.getElementById("aiReply").innerText = await res.text();
+}
+
+// ===== LOOP =====
+setInterval(() => {
+  updateValues();
+  updateGraph();
+}, 1000);
+</script>
+
+</body>
+</html>
+
